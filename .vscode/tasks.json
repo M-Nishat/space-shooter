@@ -5,7 +5,7 @@
     {
         "label": "build",
         "type": "shell",
-        "command": "g++ ${fileBasename} -o ${fileBasenameNoExtension}.exe -lfreeglut -lopengl32 -lglu32 && ./${fileBasenameNoExtension}.exe",
+        "command": "g++ main.cpp -o space_shooter -lfreeglut -lopengl32 -lglu32 && ./space_shooter",
         "group": 
         {
             "kind": "build",

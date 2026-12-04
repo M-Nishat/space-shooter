@@ -18,5 +18,4 @@ int main(int argc, char** argv) {
     glutCreateWindow("Space Shooter");
     glutDisplayFunc(display);
     glutMainLoop();
-}
- 
+} 
