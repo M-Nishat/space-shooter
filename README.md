@@ -1,6 +1,6 @@
 # Space Shooter
 
-A 2D space shooter game built with **C++**, **OpenGL**, and **FreeGLUT**.
+A 2D space shooter game built with **C++**, **OpenGL** and **FreeGLUT**.
 
 ## Features
 - Player spacecraft movement and projectile firing
