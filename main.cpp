@@ -3,15 +3,24 @@
 #include <cstdlib>
 #include <ctime>
 #include <cmath>
+#include <cstdio>
 
 const int WINDOW_WIDTH = 800;
 const int WINDOW_HEIGHT = 600;
 const int NUM_STARS = 100;
 const int MAX_ENEMIES = 6;
+const int DEFAULT_LIVES = 30;
+const float PLAYER_HIT_RADIUS = 22.0f;
+const float BASE_ENEMY_HIT_RADIUS = 24.0f;
 
 float shipX = WINDOW_WIDTH / 2.0f;
 float shipY = 100.0f;
 float shipSpeed = 6.0f;
+int playerHits = 0;
+int hitFlashTimer = 0;
+int score = 0;
+int lives = DEFAULT_LIVES;
+bool gameOver = false;
 
 bool keys[256] = {false};
 
@@ -48,6 +57,24 @@ void initEnemies()
         spawnEnemy(i);
         enemyY[i] = (float)WINDOW_HEIGHT + 40.0f + i * 95.0f;
     }
+}
+
+void resetGame()
+{
+    shipX = WINDOW_WIDTH / 2.0f;
+    shipY = 100.0f;
+    playerHits = 0;
+    hitFlashTimer = 0;
+    score = 0;
+    lives = DEFAULT_LIVES;
+    gameOver = false;
+
+    for (int i = 0; i < 256; i++)
+    {
+        keys[i] = false;
+    }
+
+    initEnemies();
 }
 
 void drawEnemyShip(int i)
@@ -153,10 +180,50 @@ void animateEnemies()
             enemyX[i] = WINDOW_WIDTH - 45.0f;
         }
 
-        // Respawn at top after passing bottom edge
+        // Award points and respawn at top after passing bottom edge
         if (enemyY[i] < -45.0f)
         {
+            score += 10;
             spawnEnemy(i);
+        }
+    }
+}
+
+void checkCollisions()
+{
+    if (hitFlashTimer > 0)
+    {
+        hitFlashTimer--;
+    }
+
+    for (int i = 0; i < MAX_ENEMIES; i++)
+    {
+        if (!enemyActive[i])
+        {
+            continue;
+        }
+
+        float dx = shipX - enemyX[i];
+        float dy = shipY - enemyY[i];
+        float hitRadius = PLAYER_HIT_RADIUS + (BASE_ENEMY_HIT_RADIUS * enemyScale[i]);
+
+        if ((dx * dx + dy * dy) <= (hitRadius * hitRadius))
+        {
+            playerHits++;
+            hitFlashTimer = 10;
+            spawnEnemy(i);
+
+            if (lives > 0)
+            {
+                lives--;
+            }
+
+            if (lives <= 0)
+            {
+                lives = 0;
+                gameOver = true;
+                break;
+            }
         }
     }
 }
@@ -215,7 +282,9 @@ void drawPlayerShip()
     glPushMatrix();
     glTranslatef(shipX, shipY, 0.0f);
 
-    glColor3f(0.18f, 0.25f, 0.38f);
+    bool flashing = (hitFlashTimer > 0);
+
+    glColor3f(flashing ? 1.0f : 0.18f, flashing ? 0.2f : 0.25f, flashing ? 0.2f : 0.38f);
     glBegin(GL_TRIANGLES);
     glVertex2f(-12.0f, 12.0f);
     glVertex2f(-48.0f, -22.0f);
@@ -226,7 +295,7 @@ void drawPlayerShip()
     glVertex2f(12.0f, -24.0f);
     glEnd();
 
-    glColor3f(0.85f, 0.22f, 0.25f);
+    glColor3f(flashing ? 1.0f : 0.85f, flashing ? 0.4f : 0.22f, flashing ? 0.2f : 0.25f);
     glBegin(GL_POLYGON);
     glVertex2f(-10.0f, 5.0f);
     glVertex2f(-32.0f, -18.0f);
@@ -278,7 +347,7 @@ void drawPlayerShip()
     glVertex2f(7.0f, -32.0f);
     glEnd();
 
-    glColor3f(0.90f, 0.92f, 0.96f);
+    glColor3f(flashing ? 1.0f : 0.90f, flashing ? 0.5f : 0.92f, flashing ? 0.5f : 0.96f);
     glBegin(GL_POLYGON);
     glVertex2f(0.0f, 42.0f);
     glVertex2f(-10.0f, 18.0f);
@@ -347,9 +416,74 @@ void animatePlayerShip()
     }
 }
 
+void drawBitmapText(float x, float y, void* font, const char* text)
+{
+    glRasterPos2f(x, y);
+    for (const char* c = text; *c != '\0'; c++)
+    {
+        glutBitmapCharacter(font, *c);
+    }
+}
+
+void drawHUD()
+{
+    char buffer[128];
+
+    glColor3f(1.0f, 1.0f, 1.0f);
+    std::snprintf(buffer, sizeof(buffer), "SCORE: %d", score);
+    drawBitmapText(20.0f, (float)WINDOW_HEIGHT - 30.0f, GLUT_BITMAP_9_BY_15, buffer);
+
+    if (lives <= 5)
+    {
+        glColor3f(1.0f, 0.3f, 0.3f);
+    }
+    else
+    {
+        glColor3f(0.4f, 0.95f, 0.6f);
+    }
+    std::snprintf(buffer, sizeof(buffer), "LIVES: %d", lives);
+    drawBitmapText(20.0f, (float)WINDOW_HEIGHT - 52.0f, GLUT_BITMAP_9_BY_15, buffer);
+
+    if (gameOver)
+    {
+        // Dark translucent backdrop box
+        glColor3f(0.08f, 0.08f, 0.14f);
+        glBegin(GL_QUADS);
+        glVertex2f(WINDOW_WIDTH / 2.0f - 210.0f, WINDOW_HEIGHT / 2.0f + 85.0f);
+        glVertex2f(WINDOW_WIDTH / 2.0f + 210.0f, WINDOW_HEIGHT / 2.0f + 85.0f);
+        glVertex2f(WINDOW_WIDTH / 2.0f + 210.0f, WINDOW_HEIGHT / 2.0f - 85.0f);
+        glVertex2f(WINDOW_WIDTH / 2.0f - 210.0f, WINDOW_HEIGHT / 2.0f - 85.0f);
+        glEnd();
+
+        // Border frame
+        glColor3f(0.95f, 0.25f, 0.35f);
+        glBegin(GL_LINE_LOOP);
+        glVertex2f(WINDOW_WIDTH / 2.0f - 210.0f, WINDOW_HEIGHT / 2.0f + 85.0f);
+        glVertex2f(WINDOW_WIDTH / 2.0f + 210.0f, WINDOW_HEIGHT / 2.0f + 85.0f);
+        glVertex2f(WINDOW_WIDTH / 2.0f + 210.0f, WINDOW_HEIGHT / 2.0f - 85.0f);
+        glVertex2f(WINDOW_WIDTH / 2.0f - 210.0f, WINDOW_HEIGHT / 2.0f - 85.0f);
+        glEnd();
+
+        glColor3f(1.0f, 0.25f, 0.3f);
+        drawBitmapText(WINDOW_WIDTH / 2.0f - 62.0f, WINDOW_HEIGHT / 2.0f + 35.0f, GLUT_BITMAP_HELVETICA_18, "GAME OVER");
+
+        glColor3f(1.0f, 1.0f, 1.0f);
+        std::snprintf(buffer, sizeof(buffer), "FINAL SCORE: %d", score);
+        drawBitmapText(WINDOW_WIDTH / 2.0f - 82.0f, WINDOW_HEIGHT / 2.0f - 2.0f, GLUT_BITMAP_9_BY_15, buffer);
+
+        glColor3f(0.95f, 0.82f, 0.25f);
+        drawBitmapText(WINDOW_WIDTH / 2.0f - 108.0f, WINDOW_HEIGHT / 2.0f - 42.0f, GLUT_BITMAP_9_BY_15, "PRESS [R] TO RESTART");
+    }
+}
+
 void keyDown(unsigned char key, int x, int y)
 {
     keys[key] = true;
+
+    if (gameOver && (key == 'r' || key == 'R'))
+    {
+        resetGame();
+    }
 }
 
 void keyUp(unsigned char key, int x, int y)
@@ -363,7 +497,11 @@ void display()
 
     drawStars();
     drawEnemies();
-    drawPlayerShip();
+    if (!gameOver)
+    {
+        drawPlayerShip();
+    }
+    drawHUD();
 
     glutSwapBuffers();
 }
@@ -371,8 +509,13 @@ void display()
 void timer(int value)
 {
     animateStars();
-    animateEnemies();
-    animatePlayerShip();
+
+    if (!gameOver)
+    {
+        animateEnemies();
+        animatePlayerShip();
+        checkCollisions();
+    }
 
     glutPostRedisplay();
     glutTimerFunc(16, timer, 0);
