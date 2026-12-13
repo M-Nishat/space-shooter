@@ -9,13 +9,21 @@ const int WINDOW_WIDTH = 800;
 const int WINDOW_HEIGHT = 600;
 const int NUM_STARS = 100;
 const int MAX_ENEMIES = 6;
+const int MAX_PLAYER_BULLETS = 24;
+const int MAX_ENEMY_BULLETS = 36;
 const int DEFAULT_LIVES = 30;
+const int PLAYER_FIRE_COOLDOWN = 10;
 const float PLAYER_HIT_RADIUS = 22.0f;
 const float BASE_ENEMY_HIT_RADIUS = 24.0f;
+const float PLAYER_BULLET_SPEED = 11.0f;
+const float ENEMY_BULLET_SPEED = 6.0f;
+const float PLAYER_BULLET_HIT_RADIUS = 10.0f;
+const float ENEMY_BULLET_HIT_RADIUS = 9.0f;
 
 float shipX = WINDOW_WIDTH / 2.0f;
 float shipY = 100.0f;
 float shipSpeed = 6.0f;
+int fireCooldown = 0;
 int playerHits = 0;
 int hitFlashTimer = 0;
 int score = 0;
@@ -36,7 +44,28 @@ float enemyDriftAmp[MAX_ENEMIES];
 float enemyDriftFreq[MAX_ENEMIES];
 float enemyPhase[MAX_ENEMIES];
 float enemyScale[MAX_ENEMIES];
+int enemyFireTimer[MAX_ENEMIES];
 bool enemyActive[MAX_ENEMIES];
+
+float playerBulletX[MAX_PLAYER_BULLETS];
+float playerBulletY[MAX_PLAYER_BULLETS];
+bool playerBulletActive[MAX_PLAYER_BULLETS];
+
+float enemyBulletX[MAX_ENEMY_BULLETS];
+float enemyBulletY[MAX_ENEMY_BULLETS];
+bool enemyBulletActive[MAX_ENEMY_BULLETS];
+
+void clearBullets()
+{
+    for (int i = 0; i < MAX_PLAYER_BULLETS; i++)
+    {
+        playerBulletActive[i] = false;
+    }
+    for (int i = 0; i < MAX_ENEMY_BULLETS; i++)
+    {
+        enemyBulletActive[i] = false;
+    }
+}
 
 void spawnEnemy(int i)
 {
@@ -47,6 +76,7 @@ void spawnEnemy(int i)
     enemyDriftFreq[i] = 0.02f + (float)(rand() % 20) * 0.001f;
     enemyPhase[i] = (float)(rand() % 100) * 0.1f;
     enemyScale[i] = 0.85f + (float)(rand() % 4) * 0.1f;
+    enemyFireTimer[i] = 35 + (rand() % 70);
     enemyActive[i] = true;
 }
 
@@ -63,6 +93,7 @@ void resetGame()
 {
     shipX = WINDOW_WIDTH / 2.0f;
     shipY = 100.0f;
+    fireCooldown = 0;
     playerHits = 0;
     hitFlashTimer = 0;
     score = 0;
@@ -74,7 +105,133 @@ void resetGame()
         keys[i] = false;
     }
 
+    clearBullets();
     initEnemies();
+}
+
+void spawnPlayerBullet(float x, float y)
+{
+    for (int i = 0; i < MAX_PLAYER_BULLETS; i++)
+    {
+        if (!playerBulletActive[i])
+        {
+            playerBulletX[i] = x;
+            playerBulletY[i] = y;
+            playerBulletActive[i] = true;
+            return;
+        }
+    }
+}
+
+void spawnEnemyBullet(float x, float y)
+{
+    for (int i = 0; i < MAX_ENEMY_BULLETS; i++)
+    {
+        if (!enemyBulletActive[i])
+        {
+            enemyBulletX[i] = x;
+            enemyBulletY[i] = y;
+            enemyBulletActive[i] = true;
+            return;
+        }
+    }
+}
+
+void updateFiring()
+{
+    if (fireCooldown > 0)
+    {
+        fireCooldown--;
+    }
+
+    if (keys[' '] && fireCooldown == 0)
+    {
+        spawnPlayerBullet(shipX, shipY + 46.0f);
+        fireCooldown = PLAYER_FIRE_COOLDOWN;
+    }
+
+    for (int i = 0; i < MAX_ENEMIES; i++)
+    {
+        if (!enemyActive[i])
+        {
+            continue;
+        }
+
+        if (enemyFireTimer[i] > 0)
+        {
+            enemyFireTimer[i]--;
+        }
+
+        if (enemyFireTimer[i] <= 0 && enemyY[i] < (float)WINDOW_HEIGHT - 10.0f && enemyY[i] > 80.0f)
+        {
+            spawnEnemyBullet(enemyX[i], enemyY[i] - 36.0f * enemyScale[i]);
+            enemyFireTimer[i] = 55 + (rand() % 75);
+        }
+    }
+}
+
+void animateBullets()
+{
+    for (int i = 0; i < MAX_PLAYER_BULLETS; i++)
+    {
+        if (!playerBulletActive[i])
+        {
+            continue;
+        }
+
+        playerBulletY[i] += PLAYER_BULLET_SPEED;
+        if (playerBulletY[i] > (float)WINDOW_HEIGHT + 20.0f)
+        {
+            playerBulletActive[i] = false;
+        }
+    }
+
+    for (int i = 0; i < MAX_ENEMY_BULLETS; i++)
+    {
+        if (!enemyBulletActive[i])
+        {
+            continue;
+        }
+
+        enemyBulletY[i] -= ENEMY_BULLET_SPEED;
+        if (enemyBulletY[i] < -20.0f)
+        {
+            enemyBulletActive[i] = false;
+        }
+    }
+}
+
+void drawBullets()
+{
+    glColor3f(0.25f, 0.95f, 1.0f);
+    glBegin(GL_QUADS);
+    for (int i = 0; i < MAX_PLAYER_BULLETS; i++)
+    {
+        if (!playerBulletActive[i])
+        {
+            continue;
+        }
+        glVertex2f(playerBulletX[i] - 2.5f, playerBulletY[i] - 8.0f);
+        glVertex2f(playerBulletX[i] + 2.5f, playerBulletY[i] - 8.0f);
+        glVertex2f(playerBulletX[i] + 2.5f, playerBulletY[i] + 8.0f);
+        glVertex2f(playerBulletX[i] - 2.5f, playerBulletY[i] + 8.0f);
+    }
+    glEnd();
+
+    glColor3f(1.0f, 0.25f, 0.35f);
+    glBegin(GL_QUADS);
+    for (int i = 0; i < MAX_ENEMY_BULLETS; i++)
+    {
+        if (!enemyBulletActive[i])
+        {
+            continue;
+        }
+        glVertex2f(enemyBulletX[i] - 3.0f, enemyBulletY[i] - 8.0f);
+        glVertex2f(enemyBulletX[i] + 3.0f, enemyBulletY[i] - 8.0f);
+        glVertex2f(enemyBulletX[i] + 3.0f, enemyBulletY[i] + 8.0f);
+        glVertex2f(enemyBulletX[i] - 3.0f, enemyBulletY[i] + 8.0f);
+    }
+    glEnd();
 }
 
 void drawEnemyShip(int i)
@@ -180,12 +337,28 @@ void animateEnemies()
             enemyX[i] = WINDOW_WIDTH - 45.0f;
         }
 
-        // Award points and respawn at top after passing bottom edge
+        // Respawn at top after passing bottom edge without awarding score
         if (enemyY[i] < -45.0f)
         {
-            score += 10;
             spawnEnemy(i);
         }
+    }
+}
+
+void damagePlayer()
+{
+    playerHits++;
+    hitFlashTimer = 10;
+
+    if (lives > 0)
+    {
+        lives--;
+    }
+
+    if (lives <= 0)
+    {
+        lives = 0;
+        gameOver = true;
     }
 }
 
@@ -196,6 +369,36 @@ void checkCollisions()
         hitFlashTimer--;
     }
 
+    // Player bullets hitting enemies -> increase score and respawn enemy
+    for (int b = 0; b < MAX_PLAYER_BULLETS; b++)
+    {
+        if (!playerBulletActive[b])
+        {
+            continue;
+        }
+
+        for (int i = 0; i < MAX_ENEMIES; i++)
+        {
+            if (!enemyActive[i])
+            {
+                continue;
+            }
+
+            float dx = playerBulletX[b] - enemyX[i];
+            float dy = playerBulletY[b] - enemyY[i];
+            float hitRadius = PLAYER_BULLET_HIT_RADIUS + (BASE_ENEMY_HIT_RADIUS * enemyScale[i]);
+
+            if ((dx * dx + dy * dy) <= (hitRadius * hitRadius))
+            {
+                playerBulletActive[b] = false;
+                score += 10;
+                spawnEnemy(i);
+                break;
+            }
+        }
+    }
+
+    // Enemy ships colliding with player -> decrease life
     for (int i = 0; i < MAX_ENEMIES; i++)
     {
         if (!enemyActive[i])
@@ -209,20 +412,34 @@ void checkCollisions()
 
         if ((dx * dx + dy * dy) <= (hitRadius * hitRadius))
         {
-            playerHits++;
-            hitFlashTimer = 10;
             spawnEnemy(i);
-
-            if (lives > 0)
+            damagePlayer();
+            if (gameOver)
             {
-                lives--;
+                return;
             }
+        }
+    }
 
-            if (lives <= 0)
+    // Enemy bullets hitting player -> decrease life
+    for (int b = 0; b < MAX_ENEMY_BULLETS; b++)
+    {
+        if (!enemyBulletActive[b])
+        {
+            continue;
+        }
+
+        float dx = enemyBulletX[b] - shipX;
+        float dy = enemyBulletY[b] - shipY;
+        float hitRadius = ENEMY_BULLET_HIT_RADIUS + PLAYER_HIT_RADIUS;
+
+        if ((dx * dx + dy * dy) <= (hitRadius * hitRadius))
+        {
+            enemyBulletActive[b] = false;
+            damagePlayer();
+            if (gameOver)
             {
-                lives = 0;
-                gameOver = true;
-                break;
+                return;
             }
         }
     }
@@ -496,6 +713,7 @@ void display()
     glClear(GL_COLOR_BUFFER_BIT);
 
     drawStars();
+    drawBullets();
     drawEnemies();
     if (!gameOver)
     {
@@ -512,6 +730,8 @@ void timer(int value)
 
     if (!gameOver)
     {
+        updateFiring();
+        animateBullets();
         animateEnemies();
         animatePlayerShip();
         checkCollisions();
