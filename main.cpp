@@ -55,6 +55,12 @@ float enemyBulletX[MAX_ENEMY_BULLETS];
 float enemyBulletY[MAX_ENEMY_BULLETS];
 bool enemyBulletActive[MAX_ENEMY_BULLETS];
 
+float randomFloat(float minVal, float maxVal)
+{
+    float t = (float)std::rand() / (float)RAND_MAX;
+    return minVal + t * (maxVal - minVal);
+}
+
 void clearBullets()
 {
     for (int i = 0; i < MAX_PLAYER_BULLETS; i++)
@@ -69,14 +75,14 @@ void clearBullets()
 
 void spawnEnemy(int i)
 {
-    enemyX[i] = 60.0f + (float)(rand() % (WINDOW_WIDTH - 120));
-    enemyY[i] = (float)WINDOW_HEIGHT + 40.0f + (float)(rand() % 180);
-    enemySpeedY[i] = 2.0f + (float)(rand() % 3) + (rand() % 10) * 0.1f;
-    enemyDriftAmp[i] = 15.0f + (float)(rand() % 35);
-    enemyDriftFreq[i] = 0.02f + (float)(rand() % 20) * 0.001f;
-    enemyPhase[i] = (float)(rand() % 100) * 0.1f;
-    enemyScale[i] = 0.85f + (float)(rand() % 4) * 0.1f;
-    enemyFireTimer[i] = 35 + (rand() % 70);
+    enemyX[i] = randomFloat(60.0f, (float)WINDOW_WIDTH - 60.0f);
+    enemyY[i] = randomFloat((float)WINDOW_HEIGHT + 40.0f, (float)WINDOW_HEIGHT + 220.0f);
+    enemySpeedY[i] = randomFloat(2.0f, 4.9f);
+    enemyDriftAmp[i] = randomFloat(15.0f, 49.0f);
+    enemyDriftFreq[i] = randomFloat(0.02f, 0.039f);
+    enemyPhase[i] = randomFloat(0.0f, 9.9f);
+    enemyScale[i] = randomFloat(0.85f, 1.15f);
+    enemyFireTimer[i] = (int)randomFloat(35.0f, 104.0f);
     enemyActive[i] = true;
 }
 
@@ -165,7 +171,7 @@ void updateFiring()
         if (enemyFireTimer[i] <= 0 && enemyY[i] < (float)WINDOW_HEIGHT - 10.0f && enemyY[i] > 80.0f)
         {
             spawnEnemyBullet(enemyX[i], enemyY[i] - 36.0f * enemyScale[i]);
-            enemyFireTimer[i] = 55 + (rand() % 75);
+            enemyFireTimer[i] = (int)randomFloat(55.0f, 129.0f);
         }
     }
 }
@@ -447,13 +453,13 @@ void checkCollisions()
 
 void initStars()
 {
-    srand((unsigned int)time(0));
+    std::srand((unsigned int)std::time(0));
     for (int i = 0; i < NUM_STARS; i++)
     {
-        starX[i] = (float)(rand() % WINDOW_WIDTH);
-        starY[i] = (float)(rand() % WINDOW_HEIGHT);
-        starSpeed[i] = 1.0f + (float)(rand() % 4);
-        starSize[i] = 1.0f + (float)(rand() % 2);
+        starX[i] = randomFloat(0.0f, (float)WINDOW_WIDTH);
+        starY[i] = randomFloat(0.0f, (float)WINDOW_HEIGHT);
+        starSpeed[i] = randomFloat(1.0f, 4.0f);
+        starSize[i] = randomFloat(1.0f, 2.0f);
     }
 }
 
@@ -489,7 +495,7 @@ void animateStars()
         if (starY[i] < 0.0f)
         {
             starY[i] = (float)WINDOW_HEIGHT;
-            starX[i] = (float)(rand() % WINDOW_WIDTH);
+            starX[i] = randomFloat(0.0f, (float)WINDOW_WIDTH);
         }
     }
 }
